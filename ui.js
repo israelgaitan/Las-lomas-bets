@@ -53,6 +53,92 @@ let pasoNuevaRonda = 1;
 let busquedaAmigo = "";
 const hcpDetalleAbierto = new Set(); // ids de jugador con "por modalidad" abierto
 
+/* ---- MANDAR RONDA A CLAUDE ----
+   Copia la ronda de hoy (cancha, jugadores, hándicaps, apuestas, golpes y
+   lo que la app calculó) como texto, para pegarlo en el chat con Claude
+   cuando algo salga mal. Nada sale del teléfono hasta que tú lo pegas.
+   No incluye el historial ni la lista de amigos. */
+let versionApp = "?";
+try {
+  if (window.caches) {
+    caches.keys().then((ks) => {
+      const k = ks.find((n) => n.indexOf("llb-cache") === 0);
+      if (k) versionApp = k;
+    }).catch(() => {});
+  }
+} catch (e) { /* sin caché: se queda "?" */ }
+
+function textoRondaParaClaude(state) {
+  const course = getActiveCourse(state);
+  let balances = {};
+  let errorCalculo = null;
+  try {
+    balances = calcResumenGeneral(state).balances;
+  } catch (e) {
+    errorCalculo = String((e && e.stack) || e);
+  }
+  const jugadores = jugadoresDeHoy(state);
+  const apuestas = Object.keys(state.bets).filter((k) => state.bets[k].enabled);
+  const lineas = [
+    "RONDA LAS LOMAS BETS (para Claude)",
+    `App ${versionApp} · copiada ${new Date().toLocaleString("es-MX")}`,
+    `${course.name} · salida por el ${state.round.hoyoInicial} · hoyo ${state.round.currentHole} · ${holesPlayedCount(state)}/18 jugados`,
+    `Apuestas: ${apuestas.join(", ") || "ninguna"}`,
+    "Lo que muestra la app:",
+    ...jugadores.map((p) => `  ${p.name}: ${fmtMoney(balances[p.id] || 0)}`),
+  ];
+  if (errorCalculo) lineas.push(`ERROR al calcular: ${errorCalculo}`);
+  const { roundsHistory, friends, respaldo, ...datos } = state;
+  lineas.push("--- datos completos ---", JSON.stringify(datos));
+  return lineas.join("\n");
+}
+
+function copiarTexto(texto) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(texto).catch(() => copiarTextoViejo(texto));
+  }
+  return copiarTextoViejo(texto);
+}
+
+function copiarTextoViejo(texto) {
+  const ta = document.createElement("textarea");
+  ta.value = texto;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, texto.length);
+  const ok = document.execCommand("copy");
+  document.body.removeChild(ta);
+  return ok ? Promise.resolve() : Promise.reject(new Error("no se pudo copiar"));
+}
+
+// Botón listo para poner en cualquier pantalla. Al tocarlo copia la ronda
+// y cambia su texto unos segundos para confirmar.
+function botonMandarAClaude(state) {
+  const card = el(`
+    <div class="card" style="margin-top:16px">
+      <button class="btn btn-ghost btn-small" data-act="mandar-claude" style="width:100%">🩺 Mandar ronda a Claude</button>
+      <p class="help-text" data-role="nota" style="margin:8px 0 0;text-align:center">¿Algo salió mal? Toca, y luego pega en el chat con Claude.</p>
+    </div>
+  `);
+  const btn = card.querySelector('[data-act="mandar-claude"]');
+  const nota = card.querySelector('[data-role="nota"]');
+  btn.addEventListener("click", () => {
+    copiarTexto(textoRondaParaClaude(state))
+      .then(() => {
+        btn.textContent = "✓ Ronda copiada";
+        nota.textContent = "Ahora ve al chat con Claude y pégala (mantén presionado → Pegar).";
+      })
+      .catch(() => {
+        btn.textContent = "No se pudo copiar";
+        nota.textContent = "Usa Más → Exportar respaldo y adjunta el archivo en el chat.";
+      });
+  });
+  return card;
+}
+
 function reiniciarPasosNuevaRonda() {
   pasoNuevaRonda = 1;
   busquedaAmigo = "";
@@ -485,6 +571,7 @@ function renderConfigScreen(state, onChange, irA) {
     irA("nueva");
   });
   wrap.appendChild(rondaCard);
+  wrap.appendChild(botonMandarAClaude(state));
 
   /* ---- RESPALDO (exportar/importar todo lo guardado) ---- */
   const rondasSinRespaldo = state.roundsHistory.length - (state.respaldo.rondas || 0);
@@ -2638,6 +2725,8 @@ function renderSummaryScreen(state, onChange) {
     `));
   });
   wrap.appendChild(breakdown);
+
+  wrap.appendChild(botonMandarAClaude(state));
 
   /* ---- HISTORIAL DE RONDAS GUARDADAS ---- */
   apendHistorialDeRondas(wrap, state);
