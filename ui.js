@@ -116,10 +116,10 @@ function copiarTextoViejo(texto) {
 
 // Botón listo para poner en cualquier pantalla. Al tocarlo copia la ronda
 // y cambia su texto unos segundos para confirmar.
-function botonMandarAClaude(state) {
+function botonMandarAClaude(state, etiqueta) {
   const card = el(`
     <div class="card" style="margin-top:16px">
-      <button class="btn btn-ghost btn-small" data-act="mandar-claude" style="width:100%">🩺 Mandar ronda a Claude</button>
+      <button class="btn btn-ghost btn-small" data-act="mandar-claude" style="width:100%">🩺 ${etiqueta || "Mandar ronda a Claude"}</button>
       <p class="help-text" data-role="nota" style="margin:8px 0 0;text-align:center">¿Algo salió mal? Toca, y luego pega en el chat con Claude.</p>
     </div>
   `);
@@ -137,6 +137,42 @@ function botonMandarAClaude(state) {
       });
   });
   return card;
+}
+
+// Tarjeta compacta (solo golpes) de una ronda ya guardada en el historial:
+// una fila por jugador, ida y vuelta en dos bloques para que quepa en el
+// celular sin scroll.
+function tarjetaDeRondaGuardada(ronda) {
+  const course = ronda.courses[0];
+  const jugadores = jugadoresDeHoy(ronda);
+  const celda = "text-align:center;padding:4px 1px;font-family:var(--font-mono);font-size:11px";
+  const bloque = (desde, hasta, etiqueta) => {
+    let html = `<tr><td style="${celda};text-align:left;opacity:0.6">Hoyo</td>`;
+    for (let h = desde; h < hasta; h++) html += `<td style="${celda};opacity:0.6">${h + 1}</td>`;
+    html += `<td style="${celda};opacity:0.6;font-weight:700">${etiqueta}</td></tr>`;
+    html += `<tr style="border-bottom:1px solid var(--linea)"><td style="${celda};text-align:left;opacity:0.6">Par</td>`;
+    let parSum = 0;
+    for (let h = desde; h < hasta; h++) { html += `<td style="${celda};opacity:0.6">${course.par[h]}</td>`; parSum += course.par[h]; }
+    html += `<td style="${celda};opacity:0.6;font-weight:700">${parSum}</td></tr>`;
+    jugadores.forEach((p) => {
+      let suma = 0, jugados = 0;
+      html += `<tr><td style="${celda};text-align:left;font-weight:600;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</td>`;
+      for (let h = desde; h < hasta; h++) {
+        const g = ronda.scores[p.id] ? ronda.scores[p.id][h] : null;
+        if (g !== null && g !== undefined) { suma += g; jugados++; }
+        const color = g === null || g === undefined ? "opacity:0.3" : g < course.par[h] ? "color:#7ee787;font-weight:700" : g > course.par[h] ? "color:var(--rojo-apuesta)" : "";
+        html += `<td style="${celda};${color}">${g === null || g === undefined ? "—" : g}</td>`;
+      }
+      html += `<td style="${celda};font-weight:700">${jugados ? suma : "—"}</td></tr>`;
+    });
+    return html;
+  };
+  return el(`
+    <div style="margin:4px 0 0">
+      <table style="border-collapse:collapse;width:100%;margin-bottom:8px">${bloque(0, 9, "OUT")}</table>
+      <table style="border-collapse:collapse;width:100%">${bloque(9, 18, "IN")}</table>
+    </div>
+  `);
 }
 
 function reiniciarPasosNuevaRonda() {
@@ -2358,6 +2394,12 @@ function apendHistorialDeRondas(wrap, state) {
           `);
           detalleWrap.appendChild(jugadorBlock);
         });
+        if (r.ronda) {
+          detalleWrap.appendChild(tarjetaDeRondaGuardada(r.ronda));
+          detalleWrap.appendChild(botonMandarAClaude(r.ronda, "Mandar esta ronda a Claude"));
+        } else {
+          detalleWrap.appendChild(el(`<p class="help-text" style="font-size:12px;margin:0 0 6px">Esta ronda se guardó antes de que la app guardara los golpes, solo hay totales.</p>`));
+        }
         rondaBlock.appendChild(detalleWrap);
         header.addEventListener("click", () => {
           detalleWrap.style.display = detalleWrap.style.display === "none" ? "block" : "none";
