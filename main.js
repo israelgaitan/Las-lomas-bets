@@ -129,11 +129,30 @@
     // Main content
     const main = el(`<div class="app-main"></div>`);
     let screen;
-    if (activeTab === "nueva") screen = renderNuevaRondaScreen(state, onChange, irA);
-    else if (activeTab === "config") screen = renderConfigScreen(state, onChange, irA);
-    else if (activeTab === "hole") screen = renderHoleScreen(state, onChange);
-    else if (activeTab === "bets") screen = renderBetsScreen(state, onChange);
-    else screen = renderSummaryScreen(state, onChange);
+    // Si una pantalla truena, no dejamos la app en blanco: enseñamos un
+    // aviso con el botón para mandarle la ronda a Claude, y los tabs de
+    // abajo siguen funcionando para moverse a otra pantalla.
+    try {
+      if (activeTab === "nueva") screen = renderNuevaRondaScreen(state, onChange, irA);
+      else if (activeTab === "config") screen = renderConfigScreen(state, onChange, irA);
+      else if (activeTab === "hole") screen = renderHoleScreen(state, onChange);
+      else if (activeTab === "bets") screen = renderBetsScreen(state, onChange);
+      else screen = renderSummaryScreen(state, onChange);
+    } catch (e) {
+      console.error("Error al dibujar la pantalla", activeTab, e);
+      ultimoErrorPantalla = `${activeTab}: ${(e && e.stack) || e}`;
+      screen = el(`
+        <div>
+          <div class="card">
+            <p style="margin:0 0 6px;font-weight:600">Esta pantalla tuvo un error</p>
+            <p class="help-text" style="margin:0">Tus datos siguen guardados. Prueba otra pestaña de abajo y manda la ronda a Claude para que lo arregle.</p>
+          </div>
+        </div>
+      `);
+      try {
+        screen.appendChild(botonMandarAClaude(state));
+      } catch (e2) { /* si ni eso se puede, al menos quedan los tabs */ }
+    }
     main.appendChild(screen);
     app.appendChild(main);
 

@@ -96,7 +96,12 @@ function calcGolpesVentaja(players, strokeIndex, modalidad, porcentaje) {
  *   el resto del cruce queda en 0 (juegan a la par dentro de su pareja).
  */
 function calcVentajasForusome(players, strokeIndex, crosses) {
-  const hcpOf = (id) => players.find((p) => p.id === id).hcp.foursome;
+  // si alguien del cruce no está en la lista (ej. ronda nueva a medio
+  // armar), cuenta como hcp 0 en vez de tronar toda la pantalla
+  const hcpOf = (id) => {
+    const p = players.find((x) => x.id === id);
+    return p ? p.hcp.foursome : 0;
+  };
   const result = {};
 
   crosses.forEach((cross) => {

@@ -59,6 +59,9 @@ const hcpDetalleAbierto = new Set(); // ids de jugador con "por modalidad" abier
    cuando algo salga mal. Nada sale del teléfono hasta que tú lo pegas.
    No incluye el historial ni la lista de amigos. */
 let versionApp = "?";
+// último error al dibujar una pantalla (lo llena main.js), para que llegue
+// junto con la ronda cuando se la mandas a Claude
+let ultimoErrorPantalla = null;
 try {
   if (window.caches) {
     caches.keys().then((ks) => {
@@ -88,6 +91,7 @@ function textoRondaParaClaude(state) {
     ...jugadores.map((p) => `  ${p.name}: ${fmtMoney(balances[p.id] || 0)}`),
   ];
   if (errorCalculo) lineas.push(`ERROR al calcular: ${errorCalculo}`);
+  if (ultimoErrorPantalla) lineas.push(`ERROR en pantalla ${ultimoErrorPantalla}`);
   const { roundsHistory, friends, respaldo, ...datos } = state;
   lineas.push("--- datos completos ---", JSON.stringify(datos));
   return lineas.join("\n");
@@ -1052,10 +1056,12 @@ function renderHoleScreen(state, onChange) {
           agregarVentaja(receptor, `Fs${golpes > 1 ? ` +${golpes}` : ""}`);
         }
       });
-    } else if (state.bets.foursome.participantes4.length === 4) {
+    } else {
       const jugadores4 = jugadoresDeHoy(state).filter((p) => state.bets.foursome.participantes4.includes(p.id));
+      // igual que en calcResumenGeneral: solo si los 4 del foursome ya
+      // están en la ronda de hoy (al empezar una ronda nueva todavía no)
       const segmentosActivos = formatoF === "normal" ? state.bets.foursome.segmentos.slice(0, 1) : state.bets.foursome.segmentos;
-      const segmentoDeEsteHoyo = segmentosActivos.find((seg) => seg.hoyos.includes(h));
+      const segmentoDeEsteHoyo = jugadores4.length === 4 ? segmentosActivos.find((seg) => seg.hoyos.includes(h)) : null;
       if (segmentoDeEsteHoyo) {
         const vFs = calcVentajasForusome(jugadores4, siEfectivo, [segmentoDeEsteHoyo]);
         const receptor = [...segmentoDeEsteHoyo.base, ...segmentoDeEsteHoyo.rival].find((id) => (vFs[segmentoDeEsteHoyo.id][id] || [])[h] > 0);
