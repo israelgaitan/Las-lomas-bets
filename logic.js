@@ -1525,6 +1525,11 @@ function totalGolpesJugador(state, playerId) {
  * No hace nada si no hay ningún golpe registrado todavía.
  * @returns {boolean} true si guardó algo, false si no había nada que guardar
  */
+function copiaCompletaDeRonda(state) {
+  const { roundsHistory, friends, respaldo, courses, ...resto } = state;
+  return JSON.parse(JSON.stringify({ ...resto, courses: [getActiveCourse(state)] }));
+}
+
 function archivarRonda(state) {
   if (holesPlayedCount(state) === 0) return false;
 
@@ -1567,6 +1572,11 @@ function archivarRonda(state) {
       total: resumen.balances[p.id] || 0,
       desglose: calcDesglosePorJugador(resumen, p.id),
     })),
+    // copia COMPLETA de la ronda (jugadores, hándicaps, apuestas, golpes
+    // hoyo por hoyo, banderas, loba...) para poder verla o mandarla a
+    // Claude después. Tiene la misma forma que el state, pero solo con la
+    // cancha de esa ronda y sin historial/amigos.
+    ronda: copiaCompletaDeRonda(state),
   });
 
   return true;
