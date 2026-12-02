@@ -1502,6 +1502,40 @@ function renderHoleScreen(state, onChange) {
 // del render para que no se cierren solos al cambiar un monto.
 const partidosAbiertos = new Set();
 
+/**
+ * Foursome: si la pareja que recibe ventajas trae el MISMO hándicap entre
+ * los dos, devuelve un bloque para escoger quién las recibe (guarda
+ * cruce.trae). Si no hay empate, devuelve null y no se muestra nada.
+ */
+function selectorQuienTrae(state, cruce, onChange) {
+  const hcp4 = (id) => {
+    const p = state.players.find((x) => x.id === id);
+    return p ? p.hcp.foursome : 0;
+  };
+  const sumaBase = cruce.base.reduce((s, id) => s + hcp4(id), 0);
+  const sumaRival = cruce.rival.reduce((s, id) => s + hcp4(id), 0);
+  if (sumaBase === sumaRival) return null;
+  const pareja = sumaBase > sumaRival ? cruce.base : cruce.rival;
+  if (hcp4(pareja[0]) !== hcp4(pareja[1])) return null;
+  const si = strokeIndexEfectivo(getActiveCourse(state).strokeIndex, state.round.invertirVentajas);
+  const v = calcVentajasForusome(state.players, si, [cruce])[cruce.id];
+  const trae = pareja.find((id) => v[id].some((g) => g > 0));
+  const golpes = Math.abs(sumaBase - sumaRival);
+  const bloque = el(`
+    <div style="border-top:1px solid var(--linea);padding-top:10px;margin-bottom:6px">
+      <p class="card__subtitle" style="margin-bottom:8px">${playerName(state, pareja[0])} y ${playerName(state, pareja[1])} traen el mismo hándicap (${fmtHcp(hcp4(pareja[0]))}). ¿Quién trae ${golpes === 1 ? "la ventaja" : `las ${golpes} ventajas`}?</p>
+      ${pareja.map((id) => `<label class="chip-check"><input type="radio" name="trae-${cruce.id}" value="${id}" ${id === trae ? "checked" : ""} /><span>${playerName(state, id)}</span></label>`).join("")}
+    </div>
+  `);
+  bloque.querySelectorAll("input").forEach((r) =>
+    r.addEventListener("change", (e) => {
+      cruce.trae = parseInt(e.target.value, 10);
+      onChange(state);
+    })
+  );
+  return bloque;
+}
+
 function renderBetsScreen(state, onChange) {
   const wrap = el(`<div></div>`);
   const resumen = calcResumenGeneral(state);
@@ -1936,6 +1970,8 @@ function renderBetsScreen(state, onChange) {
         </div>
       </div>
     `);
+    const quienTrae = selectorQuienTrae(state, cross, onChange);
+    if (quienTrae) card.insertBefore(quienTrae, card.querySelector(".match-row"));
     card.querySelector('[data-role="ida"]').addEventListener("input", (e) => {
       cross.montoIda = parseFloat(e.target.value) || 0;
       onChange(state, { skipRender: true });
@@ -1990,6 +2026,8 @@ function renderBetsScreen(state, onChange) {
           </div>
         </div>
       `);
+      const quienTraeSeg = selectorQuienTrae(state, seg, onChange);
+      if (quienTraeSeg) card.insertBefore(quienTraeSeg, card.querySelector(".match-row"));
       const montoIdaInput = card.querySelector('[data-role="monto-ida"]');
       if (montoIdaInput) {
         montoIdaInput.addEventListener("input", (e) => {
