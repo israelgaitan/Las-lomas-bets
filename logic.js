@@ -86,7 +86,9 @@ function calcGolpesVentaja(players, strokeIndex, modalidad, porcentaje) {
  * a nivel de PAREJA (suma de hcp de los 2), no por jugador individual.
  * La pareja con la suma de hcp más alta recibe la diferencia de golpes,
  * y esos golpes se acreditan TODOS a un solo jugador: el de mayor hcp
- * individual dentro de esa pareja.
+ * individual dentro de esa pareja. Si los 2 traen el mismo hcp, los
+ * recibe el que diga cross.trae (escogido en Apuestas); si no hay nada
+ * escogido, el primero de la pareja.
  *
  * @param {Array} players - [{id, hcp}, ...] (todos los jugadores, para buscar hcp)
  * @param {Array<number>} strokeIndex
@@ -119,9 +121,15 @@ function calcVentajasForusome(players, strokeIndex, crosses) {
       // la pareja con la suma más alta recibe la ventaja
       const parejaQueRecibe = sumaBase > sumaRival ? cross.base : cross.rival;
       // dentro de esa pareja, el de mayor hcp individual se lleva todos los golpes
-      const jugadorReceptor = parejaQueRecibe.reduce((max, id) =>
+      let jugadorReceptor = parejaQueRecibe.reduce((max, id) =>
         hcpOf(id) > hcpOf(max) ? id : max
       , parejaQueRecibe[0]);
+      // si los 2 de esa pareja traen el MISMO hcp, el usuario escoge en el
+      // cruce quién recibe las ventajas (cross.trae). Sin elegir, se queda
+      // el primero de la pareja, como antes.
+      if (hcpOf(parejaQueRecibe[0]) === hcpOf(parejaQueRecibe[1]) && parejaQueRecibe.includes(cross.trae)) {
+        jugadorReceptor = cross.trae;
+      }
 
       ventajasCruce[jugadorReceptor] = repartirGolpesPorDificultad(diff, strokeIndex);
     }
@@ -275,6 +283,7 @@ function generarSegmentosRotacion(participantes, segmentosViejos, hoyoInicial, r
         rival: parejaValida ? [...viejo.rival] : [c, d],
         montoIda: montoBase,
         montoVuelta: montoVueltaBase,
+        trae: viejo ? viejo.trae : undefined,
       },
     ];
   }
@@ -301,6 +310,7 @@ function generarSegmentosRotacion(participantes, segmentosViejos, hoyoInicial, r
       base: parejaValida ? [...viejo.base] : parejasPorDefecto[i].base,
       rival: parejaValida ? [...viejo.rival] : parejasPorDefecto[i].rival,
       monto: viejo ? viejo.monto : 0,
+      trae: viejo ? viejo.trae : undefined,
 
     };
   });
@@ -444,6 +454,7 @@ function generarCrucesForusome(basePlayers, allPlayers, crucesViejos) {
       rival,
       montoIda: viejo ? viejo.montoIda : montoPorDefecto.montoIda,
       montoVuelta: viejo ? viejo.montoVuelta : montoPorDefecto.montoVuelta,
+      trae: viejo ? viejo.trae : undefined,
     };
   });
 }
