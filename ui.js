@@ -9,6 +9,19 @@ function fmtMoney(n) {
   return `${sign}$${abs}`;
 }
 
+// Foursome con la vuelta doblada: un renglón por vuelta, cada una con su
+// propia cuenta desde 0 (vista desde la base), antes del total del cruce.
+function filasIdaVueltaFoursome(r) {
+  if (!r.idaVuelta) return "";
+  const signo = (v) => (v > 0 ? "+" : "") + v;
+  const fila = (etiqueta, parte) => `
+    <div class="match-row" style="padding:4px 0;border-bottom:none">
+      <span class="match-row__names" style="font-size:13px;opacity:0.8">${etiqueta} · ${parte.jugados > 0 ? signo(parte.unidades) : "0"} × ${fmtMoney(parte.monto)}</span>
+      <span class="match-row__amount ${moneyClass(parte.saldo)}" style="font-size:14px">${fmtMoney(parte.saldo)}</span>
+    </div>`;
+  return `<div style="border-top:1px solid var(--linea);padding-top:6px">${fila("Ida", r.idaVuelta.ida)}${fila("Vuelta", r.idaVuelta.vuelta)}</div>`;
+}
+
 function moneyClass(n) {
   if (n > 0) return "amount-pos";
   if (n < 0) return "amount-neg";
@@ -1400,6 +1413,7 @@ function renderHoleScreen(state, onChange) {
   const desgloseWrap = el(`<div style="display:none;margin-top:8px"></div>`);
 
   function unidadesTxt(u) {
+    if (typeof u === "string") return ` (${u})`;
     if (!u) return "";
     const redondeado = Math.round(u * 10) / 10; // por los 0.5 de empates en skins
     return ` (${redondeado > 0 ? "+" : ""}${redondeado}u)`;
@@ -1431,7 +1445,16 @@ function renderHoleScreen(state, onChange) {
         // dividir entre los 2 (confirmado: si la pareja gana $500 de
         // diferencia, CADA UNO de los 2 cobra $500, no $250).
         const dinero = enBase ? r.saldoTotal : -r.saldoTotal;
-        const unidades = enBase ? r.totalUnidades : -r.totalUnidades;
+        let unidades = enBase ? r.totalUnidades : -r.totalUnidades;
+        // vuelta doblada: la vuelta arranca su propia cuenta en 0
+        if (r.idaVuelta) {
+          const s = enBase ? 1 : -1;
+          const signoU = (v) => (v > 0 ? "+" : "") + v;
+          const iv = r.idaVuelta;
+          unidades = iv.vuelta.jugados > 0
+            ? `ida ${signoU(s * iv.ida.unidades)}u · vuelta ${signoU(s * iv.vuelta.unidades)}u`
+            : `ida ${signoU(s * iv.ida.unidades)}u`;
+        }
         filas.push([`Foursome (con ${companeroNombre}) vs ${rivalNames}`, dinero, unidades]);
       });
     }
@@ -1964,8 +1987,9 @@ function renderBetsScreen(state, onChange) {
             <input type="number" value="${cross.montoVuelta}" data-role="vuelta" />
           </div>
         </div>
+        ${filasIdaVueltaFoursome(r)}
         <div class="match-row" style="border-top:1px solid var(--linea);padding-top:10px">
-          <span class="match-row__names">Saldo del cruce</span>
+          <span class="match-row__names">${r.idaVuelta ? "Total del cruce" : "Saldo del cruce"}</span>
           <span class="match-row__amount ${moneyClass(r.saldoTotal)}">${fmtMoney(Math.abs(r.saldoTotal))} ${r.saldoTotal === 0 ? "" : (r.saldoTotal > 0 ? "a favor de " + baseNames : "a favor de " + rivalNames)}</span>
         </div>
       </div>
@@ -2020,8 +2044,9 @@ function renderBetsScreen(state, onChange) {
             <input type="number" value="${seg.monto}" data-role="monto" />
           </div>
           `}
+          ${filasIdaVueltaFoursome(r)}
           <div class="match-row" style="border-top:1px solid var(--linea);padding-top:10px">
-            <span class="match-row__names">Saldo del segmento</span>
+            <span class="match-row__names">${r.idaVuelta ? "Total" : "Saldo del segmento"}</span>
             <span class="match-row__amount ${moneyClass(r.saldoTotal)}">${fmtMoney(Math.abs(r.saldoTotal))} ${r.saldoTotal === 0 ? "" : (r.saldoTotal > 0 ? "a favor de " + baseNames : "a favor de " + rivalNames)}</span>
           </div>
         </div>
@@ -2807,7 +2832,23 @@ function renderSummaryScreen(state, onChange) {
 
     const filas = [];
     if (state.bets.individuales.enabled) filas.push(["Individuales", ind]);
-    if (state.bets.foursome.enabled) filas.push(["Foursome", fs]);
+    // Foursome con la vuelta doblada: ida y vuelta con su propia cuenta
+    // (cada una desde 0) y luego el total, para poder comparar cuentas.
+    const fsDoblados = resumen.foursomeResults.filter((r) => r.idaVuelta && (r.base.includes(p.id) || r.rival.includes(p.id)));
+    if (state.bets.foursome.enabled && fsDoblados.length > 0) {
+      const parte = (cual) => fsDoblados.reduce((acc, r) => {
+        const sg = r.base.includes(p.id) ? 1 : -1;
+        acc.saldo += sg * r.idaVuelta[cual].saldo;
+        acc.unidades += sg * r.idaVuelta[cual].unidades;
+        return acc;
+      }, { saldo: 0, unidades: 0 });
+      const ida = parte("ida");
+      const vuelta = parte("vuelta");
+      const u = (v) => `${v > 0 ? "+" : ""}${v}`;
+      filas.push([`Foursome ida (${u(ida.unidades)})`, ida.saldo, true]);
+      filas.push([`Foursome vuelta (${u(vuelta.unidades)})`, vuelta.saldo, true]);
+      filas.push(["Foursome total", fs, true]);
+    } else if (state.bets.foursome.enabled) filas.push(["Foursome", fs]);
     if (state.bets.skins.enabled) filas.push(["Skins", sk]);
     if (state.bets.loba.enabled) filas.push(["Loba", lob]);
     if (state.bets.stableford.enabled) filas.push(["Stableford", sf]);
@@ -2817,7 +2858,7 @@ function renderSummaryScreen(state, onChange) {
 
     // Solo las apuestas donde ganó o perdió algo: los renglones en $0 no
     // aportan nada y alargan el desglose.
-    const conMovimiento = filas.filter(([, val]) => val !== 0);
+    const conMovimiento = filas.filter(([, val, siempre]) => val !== 0 || siempre);
     const filasHtml = conMovimiento.length === 0
       ? `<p class="help-text" style="margin:0">Sin movimiento todavía.</p>`
       : conMovimiento.map(([label, val], i) => `
