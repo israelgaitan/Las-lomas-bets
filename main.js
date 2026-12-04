@@ -73,6 +73,8 @@
   function render() {
     const focusState = captureFocus();
     app.innerHTML = "";
+    // la pestaña Tarjeta usa todo el ancho de la pantalla (teléfono acostado)
+    app.classList.toggle("app--ancha", activeTab === "tarjeta");
 
     // Header
     const header = el(`
@@ -137,6 +139,7 @@
       else if (activeTab === "config") screen = renderConfigScreen(state, onChange, irA);
       else if (activeTab === "hole") screen = renderHoleScreen(state, onChange);
       else if (activeTab === "bets") screen = renderBetsScreen(state, onChange);
+      else if (activeTab === "tarjeta") screen = renderTarjetaScreen(state);
       else screen = renderSummaryScreen(state, onChange);
     } catch (e) {
       console.error("Error al dibujar la pantalla", activeTab, e);
@@ -161,6 +164,7 @@
     const tabs = [
       { id: "hole", icon: "⛳", label: "Hoyo" },
       { id: "bets", icon: "💰", label: "Apuestas" },
+      { id: "tarjeta", icon: "📋", label: "Tarjeta" },
       { id: "summary", icon: "🏆", label: "Resumen" },
       { id: "config", icon: "⚙️", label: "Más" },
     ];
