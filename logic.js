@@ -317,6 +317,29 @@ function generarSegmentosRotacion(participantes, segmentosViejos, hoyoInicial, r
 }
 
 /**
+ * Foursome con la vuelta DOBLADA (monto de vuelta distinto al de ida):
+ * cada vuelta lleva su propia cuenta que arranca en 0. Ej: ida a $50 y
+ * la base gana +2 = $100; la vuelta va a $100, empieza en 0 y la base
+ * gana +3 = $300; total $400. El dinero es el mismo que sumar los 18
+ * hoyos; esto solo separa la cuenta para enseñarla por vuelta.
+ * esIda(h) dice si el hoyo h cae en la ida (por orden de juego).
+ * Devuelve null si la ida y la vuelta valen lo mismo (una sola cuenta).
+ */
+function partirIdaVuelta(holeResults, montoIda, montoVuelta, esIda) {
+  if (montoIda === undefined || montoVuelta === undefined || montoIda === montoVuelta) return null;
+  const ida = { unidades: 0, saldo: 0, monto: montoIda, jugados: 0 };
+  const vuelta = { unidades: 0, saldo: 0, monto: montoVuelta, jugados: 0 };
+  holeResults.forEach((r, h) => {
+    if (!r || !r.jugado) return;
+    const parte = esIda(h) ? ida : vuelta;
+    parte.unidades += r.diffUnidades;
+    parte.saldo += r.diffUnidades * r.montoHoyo;
+    parte.jugados += 1;
+  });
+  return { ida, vuelta };
+}
+
+/**
  * Como calcForusomeCross, pero para UN SEGMENTO dentro de un foursome de
  * 4 jugadores (formato "normal" o "roundRobin"). El monto por hoyo puede
  * ser plano (segmento.monto, un solo valor para todo el segmento — así
@@ -409,6 +432,9 @@ function calcForusomeSegmento(segmento, brutos, ventajasSegmento, par, sandies, 
     holeResults,
     saldoTotal,
     totalUnidades,
+    idaVuelta: usaIdaVuelta
+      ? partirIdaVuelta(holeResults, segmento.montoIda, segmento.montoVuelta, (h) => segmento.hoyos.indexOf(h) < 9)
+      : null,
   };
 }
 
@@ -752,6 +778,8 @@ function calcForusomeCross(cross, brutos, ventajasCruce, par, sandies, oyesOrden
     holeResults,
     saldoTotal,
     totalUnidades, // positivo = "base" lleva más unidades, negativo = "rival" lleva más
+    // si la vuelta se dobló: cuenta de ida y de vuelta por separado
+    idaVuelta: partirIdaVuelta(holeResults, cross.montoIda, cross.montoVuelta, (h) => orden.indexOf(h) < 9),
   };
 }
 
