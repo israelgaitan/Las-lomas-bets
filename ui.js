@@ -2808,7 +2808,23 @@ function renderSummaryScreen(state, onChange) {
 
     const filas = [];
     if (state.bets.individuales.enabled) filas.push(["Individuales", ind]);
-    if (state.bets.foursome.enabled) filas.push(["Foursome", fs]);
+    // Foursome con la vuelta doblada: ida y vuelta con su propia cuenta
+    // (cada una desde 0) y luego el total, para poder comparar cuentas.
+    const fsDoblados = resumen.foursomeResults.filter((r) => r.idaVuelta && (r.base.includes(p.id) || r.rival.includes(p.id)));
+    if (state.bets.foursome.enabled && fsDoblados.length > 0) {
+      const parte = (cual) => fsDoblados.reduce((acc, r) => {
+        const sg = r.base.includes(p.id) ? 1 : -1;
+        acc.saldo += sg * r.idaVuelta[cual].saldo;
+        acc.unidades += sg * r.idaVuelta[cual].unidades;
+        return acc;
+      }, { saldo: 0, unidades: 0 });
+      const ida = parte("ida");
+      const vuelta = parte("vuelta");
+      const u = (v) => `${v > 0 ? "+" : ""}${v}`;
+      filas.push([`Foursome ida (${u(ida.unidades)})`, ida.saldo, true]);
+      filas.push([`Foursome vuelta (${u(vuelta.unidades)})`, vuelta.saldo, true]);
+      filas.push(["Foursome total", fs, true]);
+    } else if (state.bets.foursome.enabled) filas.push(["Foursome", fs]);
     if (state.bets.skins.enabled) filas.push(["Skins", sk]);
     if (state.bets.loba.enabled) filas.push(["Loba", lob]);
     if (state.bets.stableford.enabled) filas.push(["Stableford", sf]);
@@ -2818,7 +2834,7 @@ function renderSummaryScreen(state, onChange) {
 
     // Solo las apuestas donde ganó o perdió algo: los renglones en $0 no
     // aportan nada y alargan el desglose.
-    const conMovimiento = filas.filter(([, val]) => val !== 0);
+    const conMovimiento = filas.filter(([, val, siempre]) => val !== 0 || siempre);
     const filasHtml = conMovimiento.length === 0
       ? `<p class="help-text" style="margin:0">Sin movimiento todavía.</p>`
       : conMovimiento.map(([label, val], i) => `
