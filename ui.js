@@ -2743,7 +2743,7 @@ function renderSummaryScreen(state, onChange) {
     return wrap;
   }
 
-  apendTarjetaGolf(wrap, state, resumen, false);
+  // La tarjeta de golf ya no va aquí: vive en su propia pestaña "Tarjeta".
 
   wrap.appendChild(el(`<p class="section-divider">Balance neto (dinero)</p>`));
 
