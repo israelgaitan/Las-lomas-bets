@@ -1362,3 +1362,40 @@ input.stepper__value.hcp-base {
   padding: 12px 12px 8px;
   margin: 0 -6px 12px;
 }
+
+/* ---- Pestaña Tarjeta: tarjeta de golf en grande ---- */
+.tarjeta-grande-wrap { padding: 8px 0; }
+.tarjeta-grande td {
+  font-size: 16px !important;
+  min-width: 38px !important;
+  padding: 11px 3px !important;
+}
+.tarjeta-grande tr:first-child td { font-size: 12px !important; }
+.tarjeta-grande td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 96px !important;
+  max-width: 120px;
+  padding-left: 12px !important;
+  white-space: normal !important;
+  font-size: 14px !important;
+  background: var(--verde-campo-oscuro);
+  box-shadow: 1px 0 0 var(--linea);
+  opacity: 1 !important; /* si no, se transparenta lo que pasa por debajo */
+}
+.tarjeta-grande tr:nth-child(odd) td:not(:first-child) { background: rgba(244, 239, 227, 0.03); }
+.tarjeta-grande .sc-marca { transform: scale(1.15); }
+/* "acum" de skins: chiquito para que no ensanche la columna */
+.tarjeta-grande tr:not(:first-child) td[style*="font-size:10px"]:not(:first-child) { font-size: 10px !important; }
+#app.app--ancha { max-width: none; }
+#app.app--ancha .tab-bar { max-width: none; }
+@media (orientation: landscape) and (min-width: 640px) {
+  .tarjeta-girar { display: none; }
+  .tarjeta-grande td { min-width: 0 !important; padding: 7px 2px !important; font-size: 15px !important; }
+  .tarjeta-grande tr:first-child td { font-size: 11px !important; }
+  .tarjeta-grande td:first-child { min-width: 0 !important; max-width: 104px; font-size: 12px !important; padding-left: 8px !important; }
+  .tarjeta-grande td { padding: 7px 1px !important; font-size: 14px !important; }
+  #app.app--ancha .app-header { display: none; }
+  #app.app--ancha .screen-title { margin: 4px 0 8px; font-size: 15px; }
+}

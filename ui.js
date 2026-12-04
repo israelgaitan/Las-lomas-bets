@@ -2496,27 +2496,13 @@ function apendHistorialDeRondas(wrap, state) {
   wrap.appendChild(exportCsvBtn);
 }
 
-function renderSummaryScreen(state, onChange) {
-  const wrap = el(`<div></div>`);
-  const resumen = calcResumenGeneral(state);
-  const played = holesPlayedCount(state);
-
-  wrap.appendChild(el(`<h2 class="screen-title">Balance neto · ${played}/18 hoyos</h2>`));
-
-  if (played === 0) {
-    wrap.appendChild(el(`
-      <div class="empty-state">
-        Aún no hay golpes registrados.<br/>Empieza a anotar en la pestaña Hoyo.
-      </div>
-    `));
-    apendHistorialDeRondas(wrap, state);
-    return wrap;
-  }
-
+// Tarjeta de golf (Resumen y pestaña Tarjeta). grande=true: letra y
+// celdas más grandes y la columna de nombres fija al hacer scroll.
+function apendTarjetaGolf(wrap, state, resumen, grande) {
   // Tarjeta de golf: hoyo por hoyo, con OUT/IN/TOT, como una tarjeta real.
   // Colores: verde = bajo par, rojo = sobre par, blanco = par exacto.
   // Scroll horizontal porque 18 columnas no caben en pantalla de celular.
-  wrap.appendChild(el(`<p class="section-divider">Tarjeta de golf</p>`));
+  if (!grande) wrap.appendChild(el(`<p class="section-divider">Tarjeta de golf</p>`));
   const course = getActiveCourse(state);
   const par = course.par;
   const cellStyle = "min-width:30px;text-align:center;padding:7px 2px;font-family:var(--font-mono);font-size:12px;white-space:nowrap";
@@ -2539,7 +2525,8 @@ function renderSummaryScreen(state, onChange) {
   };
 
   const scrollWrap = el(`<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px" class="card"></div>`);
-  const table = el(`<table style="border-collapse:collapse;width:100%"></table>`);
+  const table = el(`<table class="${grande ? "tarjeta-grande" : ""}" style="border-collapse:collapse;width:100%"></table>`);
+  if (grande) scrollWrap.classList.add("tarjeta-grande-wrap");
 
   // fila de hoyos
   const filaHoyos = el(`<tr></tr>`);
@@ -2720,6 +2707,43 @@ function renderSummaryScreen(state, onChange) {
 
   scrollWrap.appendChild(table);
   wrap.appendChild(scrollWrap);
+}
+
+// Pestaña "Tarjeta": la misma tarjeta del Resumen, pero en grande y sola,
+// para revisar golpes y cómo van las apuestas hoyo por hoyo. Acostado el
+// teléfono caben los 18 hoyos sin mover nada.
+function renderTarjetaScreen(state) {
+  const wrap = el(`<div></div>`);
+  const played = holesPlayedCount(state);
+  const course = getActiveCourse(state);
+  wrap.appendChild(el(`<h2 class="screen-title">Tarjeta · ${course.name} · ${played}/18</h2>`));
+  if (played === 0) {
+    wrap.appendChild(el(`<div class="empty-state">Aún no hay golpes registrados.<br/>Empieza a anotar en la pestaña Hoyo.</div>`));
+    return wrap;
+  }
+  apendTarjetaGolf(wrap, state, calcResumenGeneral(state), true);
+  wrap.appendChild(el(`<p class="help-text tarjeta-girar">📱↻ Gira el teléfono para ver los 18 hoyos completos.</p>`));
+  return wrap;
+}
+
+function renderSummaryScreen(state, onChange) {
+  const wrap = el(`<div></div>`);
+  const resumen = calcResumenGeneral(state);
+  const played = holesPlayedCount(state);
+
+  wrap.appendChild(el(`<h2 class="screen-title">Balance neto · ${played}/18 hoyos</h2>`));
+
+  if (played === 0) {
+    wrap.appendChild(el(`
+      <div class="empty-state">
+        Aún no hay golpes registrados.<br/>Empieza a anotar en la pestaña Hoyo.
+      </div>
+    `));
+    apendHistorialDeRondas(wrap, state);
+    return wrap;
+  }
+
+  apendTarjetaGolf(wrap, state, resumen, false);
 
   wrap.appendChild(el(`<p class="section-divider">Balance neto (dinero)</p>`));
 
