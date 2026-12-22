@@ -1062,7 +1062,7 @@ function calcStableford(players, brutos, ventajas, par, montos, hoyoInicial) {
  * específica (no de todo el grupo). Si signo=1, quien tiene la cantidad
  * COBRA (banderas); si signo=-1, quien la tiene PAGA (3-putt, chupes).
  */
-function calcContadorPorHoyo(players, banderasState, monto, participantIds, cantidadFn, tipo, signo) {
+function calcContadorPorHoyo(players, banderasState, monto, participantIds, cantidadFn, tipo, signo, scores) {
   const balances = {};
   players.forEach((p) => (balances[p.id] = 0));
   const detalle = [];
@@ -1073,6 +1073,10 @@ function calcContadorPorHoyo(players, banderasState, monto, participantIds, cant
     participantes.forEach((p) => {
       const cfg = banderasState[p.id] && banderasState[p.id][h];
       if (!cfg) return;
+      // solo cuenta en hoyos donde ese jugador ya tiene golpe: una marca en
+      // un hoyo sin golpe (adelantada o por error) no se cobra todavía, igual
+      // que en el "Acumulado hasta el hoyo"
+      if (scores && (!scores[p.id] || scores[p.id][h] === null || scores[p.id][h] === undefined)) return;
       const cantidad = cantidadFn(cfg);
       if (!cantidad) return;
 
@@ -1089,16 +1093,16 @@ function calcContadorPorHoyo(players, banderasState, monto, participantIds, cant
   return { detalle, balances };
 }
 
-function calcBanderas(players, banderasState, monto, participantIds) {
-  return calcContadorPorHoyo(players, banderasState, monto, participantIds, (cfg) => cfg.banderas, "banderas", 1);
+function calcBanderas(players, banderasState, monto, participantIds, scores) {
+  return calcContadorPorHoyo(players, banderasState, monto, participantIds, (cfg) => cfg.banderas, "banderas", 1, scores);
 }
 
-function calcThreePutt(players, banderasState, monto, participantIds) {
-  return calcContadorPorHoyo(players, banderasState, monto, participantIds, (cfg) => (cfg.threePutt ? 1 : 0), "3putt", -1);
+function calcThreePutt(players, banderasState, monto, participantIds, scores) {
+  return calcContadorPorHoyo(players, banderasState, monto, participantIds, (cfg) => (cfg.threePutt ? 1 : 0), "3putt", -1, scores);
 }
 
-function calcChupes(players, banderasState, monto, participantIds) {
-  return calcContadorPorHoyo(players, banderasState, monto, participantIds, (cfg) => cfg.chupes, "chupes", -1);
+function calcChupes(players, banderasState, monto, participantIds, scores) {
+  return calcContadorPorHoyo(players, banderasState, monto, participantIds, (cfg) => cfg.chupes, "chupes", -1, scores);
 }
 
 
@@ -1449,9 +1453,23 @@ function calcResumenGeneral(state) {
   // ventaja se calcula relativa al más bajo de ESE subgrupo, no del grupo
   // completo, para que jugar skins entre 4 no dependa de quién no juega.
   const jugadoresSkins = players.filter((p) => bets.skins.participantes.includes(p.id));
+  // Oyes de skins: lo cobra el más cercano DE LOS QUE JUEGAN SKINS, aunque
+  // alguien que no juega skins haya quedado más cerca (igual que en
+  // individuales y foursome, que comparan solo entre los que juegan).
+  const oyesSkinsPorHoyo = {};
+  jugadoresSkins.forEach((p) => (oyesSkinsPorHoyo[p.id] = new Array(18).fill(false)));
+  for (let h = 0; h < 18; h++) {
+    const orden = state.oyesOrden[h] || {};
+    let mejor = null;
+    jugadoresSkins.forEach((p) => {
+      const pos = orden[p.id];
+      if (pos && (mejor === null || pos < orden[mejor])) mejor = p.id;
+    });
+    if (mejor !== null) oyesSkinsPorHoyo[mejor][h] = true;
+  }
   const ventajasSkins = calcGolpesVentaja(jugadoresSkins, siEfectivo, "skins");
   const skinsResult = bets.skins.enabled && jugadoresSkins.length >= 2
-    ? calcSkins(jugadoresSkins, scores, ventajasSkins, bets.skins.montoPorHoyo, course.par, state.sandies, oyesGanadorPorHoyo, state.metidas, round.hoyoInicial)
+    ? calcSkins(jugadoresSkins, scores, ventajasSkins, bets.skins.montoPorHoyo, course.par, state.sandies, oyesSkinsPorHoyo, state.metidas, round.hoyoInicial)
     : { porHoyo: [], totalesPorJugador: Object.fromEntries(players.map((p) => [p.id, 0])), montoPendiente: 0 };
   players.forEach((p) => {
     balances[p.id] += skinsResult.totalesPorJugador[p.id] || 0;
@@ -1487,13 +1505,13 @@ function calcResumenGeneral(state) {
   // Banderas / 3-putt / Chupes: 3 apuestas INDEPENDIENTES (cada una con su
   // propio monto y sus propios participantes), marcado manual, no usa hándicap.
   const banderasResult = bets.banderas.enabled
-    ? calcBanderas(players, state.banderas, bets.banderas.monto, bets.banderas.participantes)
+    ? calcBanderas(players, state.banderas, bets.banderas.monto, bets.banderas.participantes, scores)
     : { detalle: [], balances: Object.fromEntries(players.map((p) => [p.id, 0])) };
   const threePuttResult = bets.threePutt.enabled
-    ? calcThreePutt(players, state.banderas, bets.threePutt.monto, bets.threePutt.participantes)
+    ? calcThreePutt(players, state.banderas, bets.threePutt.monto, bets.threePutt.participantes, scores)
     : { detalle: [], balances: Object.fromEntries(players.map((p) => [p.id, 0])) };
   const chupesResult = bets.chupes.enabled
-    ? calcChupes(players, state.banderas, bets.chupes.monto, bets.chupes.participantes)
+    ? calcChupes(players, state.banderas, bets.chupes.monto, bets.chupes.participantes, scores)
     : { detalle: [], balances: Object.fromEntries(players.map((p) => [p.id, 0])) };
   players.forEach((p) => {
     balances[p.id] += banderasResult.balances[p.id];
