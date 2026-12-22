@@ -1224,6 +1224,12 @@ function calcLoba(players, brutos, ventajas, lobaConfig, monto, par, sandies, oy
 
     const vaSolo = cfg.companero === "solo";
     const pareja = vaSolo ? [cfg.loba] : [cfg.loba, cfg.companero];
+    // si la loba o su compañero ya no juegan hoy (lo quitaron de la ronda),
+    // el hoyo queda sin configurar en vez de tronar toda la app
+    if (!pareja.every((id) => players.some((p) => p.id === id))) {
+      detalle.push({ hole: h + 1, configurado: false });
+      return;
+    }
     const trio = players.map((p) => p.id).filter((id) => !pareja.includes(id));
 
     const netosPareja = pareja
@@ -1395,10 +1401,12 @@ function calcResumenGeneral(state) {
   // el grupo — así cada 1v1 usa la diferencia real entre ambos rivales.
   const esDeHoy = (id) => players.some((p) => p.id === id);
   const individualesResults = bets.individuales.enabled
-    ? bets.individuales.matches.filter((m) => esDeHoy(m.a) && esDeHoy(m.b)).map((m) => {
+    ? bets.individuales.matches.map((m, matchIdx) => ({ m, matchIdx })).filter(({ m }) => esDeHoy(m.a) && esDeHoy(m.b)).map(({ m, matchIdx }) => {
         const jugadoresPartido = players.filter((p) => p.id === m.a || p.id === m.b);
         const ventajasPartido = calcGolpesVentaja(jugadoresPartido, siEfectivo, "individuales");
-        return calcIndividual(m, scores, ventajasPartido, course.par, siEfectivo, state.sandies, state.oyesOrden, state.metidas, round.hoyoInicial);
+        // matchIdx = posición real del partido en bets.individuales.matches,
+        // para que Apuestas edite ESE partido aunque haya otros ocultos
+        return { ...calcIndividual(m, scores, ventajasPartido, course.par, siEfectivo, state.sandies, state.oyesOrden, state.metidas, round.hoyoInicial), matchIdx };
       })
     : [];
   individualesResults.forEach((r) => {
@@ -1687,4 +1695,29 @@ function quitarLugaresVacios(state) {
     fs.crosses = generarCrucesForusome(fs.basePlayers, jugadoresFoursome, fs.crosses);
   }
   fs.participantes4 = fs.participantes4.filter(esDeHoy);
+
+  // loba: los hoyos donde la loba o su compañero ya no juegan hoy quedan
+  // para volver a escoger (lo que valía el hoyo se conserva)
+  limpiarLoba(state, (id) => !esDeHoy(id));
+}
+
+function limpiarLoba(state, estaFuera) {
+  (state.loba || []).forEach((cfg) => {
+    if (!cfg) return;
+    const fuera = (id) => id !== null && id !== undefined && id !== "solo" && estaFuera(id);
+    if (fuera(cfg.loba) || fuera(cfg.companero)) {
+      cfg.loba = null;
+      cfg.companero = null;
+    }
+  });
+}
+
+/**
+ * Cuando alguien sale de la ronda: se borran sus partidos individuales y
+ * los hoyos de loba donde era loba o compañero. No toca las listas de
+ * participantes de cada apuesta (esas se eligen a mano).
+ */
+function quitarJugadorDePartidosYLoba(state, playerId) {
+  state.bets.individuales.matches = state.bets.individuales.matches.filter((m) => m.a !== playerId && m.b !== playerId);
+  limpiarLoba(state, (id) => id === playerId);
 }
