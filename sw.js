@@ -15,7 +15,7 @@
    en notar el cambio.
    ============================================================ */
 
-const CACHE_NAME = "llb-cache-v35";
+const CACHE_NAME = "llb-cache-v36";
 
 const ASSETS = [
   "./",

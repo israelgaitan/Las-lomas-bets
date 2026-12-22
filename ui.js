@@ -222,6 +222,10 @@ function quitarAmigoHoy(state, friendId) {
   slot.name = `Jugador ${slot.id}`;
   slot.friendId = null;
   hcpDetalleAbierto.delete(slot.id);
+  // sus partidos individuales y sus hoyos de loba se quitan: si no,
+  // Apuestas editaba el partido equivocado y la loba tronaba la app.
+  // Las listas de quién juega cada apuesta no se tocan (eso es a mano).
+  quitarJugadorDePartidosYLoba(state, slot.id);
 }
 
 // Cambia el hándicap del jugador de hoy y lo guarda también en su amigo,
@@ -1611,7 +1615,7 @@ function renderBetsScreen(state, onChange) {
   }
 
   resumen.individualesResults.forEach((r, idx) => {
-    const match = state.bets.individuales.matches[idx];
+    const match = state.bets.individuales.matches[r.matchIdx];
     const nombreA = playerName(state, r.a);
     const nombreB = playerName(state, r.b);
     const vm = match.ventajaManual;
@@ -1732,7 +1736,7 @@ function renderBetsScreen(state, onChange) {
       vmGolpesInput.addEventListener("change", () => onChange(state));
     }
     matchBlock.querySelector('[data-role="match-delete"]').addEventListener("click", () => {
-      state.bets.individuales.matches.splice(idx, 1);
+      state.bets.individuales.matches.splice(r.matchIdx, 1);
       onChange(state);
     });
     indCard.appendChild(matchBlock);
